@@ -94,6 +94,12 @@ h1 span{color:var(--muted);font-weight:500}
 .kpi.on{border-color:var(--accent);background:var(--accent-soft)}
 .kpi.bad b{color:var(--bad)} .kpi.warn b{color:var(--warn)}
 .kpi.static{cursor:default}
+.tabs{display:flex;gap:4px;margin-right:4px}
+.tab{height:28px;padding:0 12px;border:1px solid var(--line);background:var(--surface);border-radius:6px;cursor:pointer;color:var(--muted);font:600 13px var(--font-display)}
+.tab:hover{border-color:var(--accent)}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-theme="dark"] .tab.on{color:#0d1a13}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tab.on{color:#0d1a13}}
 
 .notice{margin:0 16px 10px;padding:10px 12px;border-radius:6px;background:var(--warn-soft);color:var(--ink);display:none;gap:12px;align-items:center;flex-wrap:wrap}
 .notice.show{display:flex}
@@ -200,20 +206,14 @@ td a.ext{color:var(--accent);text-decoration:none;margin-left:4px}
 </head>
 <body>
 <header>
-  <h1>Sales Pipeline</h1>
+  <h1 id="h1">Sales Pipeline</h1>
+  <div class="tabs" id="tabs" role="tablist"></div>
   <div class="kpis" id="kpis"></div>
   <div class="tools">
     <input type="search" id="q" placeholder="Search leads and updates" aria-label="Search">
     <div class="fwrap">
       <button class="btn" id="fBtn" type="button" aria-expanded="false" aria-controls="fPanel"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 5h16l-6 8v5l-4 2v-7z"></path></svg>Filter<span class="fcount" id="fCount"></span></button>
-      <div class="fpanel" id="fPanel">
-        <label>Status</label><div class="ms" data-f="status"></div>
-        <label>Sales</label><div class="ms" data-f="sales"></div>
-        <label>Follow up</label><div class="ms" data-f="fu"></div>
-        <label>Country</label><div class="ms" data-f="country"></div>
-        <label>Class</label><div class="ms" data-f="cls"></div>
-        <button class="btn" id="fClear" type="button">Clear filters</button>
-      </div>
+      <div class="fpanel" id="fPanel"></div>
     </div>
     <button class="btn" id="xlBtn" type="button" title="Download the leads shown to Excel" style="display:flex;align-items:center;gap:6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>Excel</button>
     <button class="btn primary" id="addLead" type="button">+ New lead</button>
@@ -280,23 +280,51 @@ const OWNER_EMAIL = "izhariomer@gmail.com";
 const STAGES={5:'Won / Fully Onboarded',4:'Confirmed / Started',3:'Quoted / Met / Positive',2:'Interested / Engaged',1:'Contacted, not working',0:'Not relevant / Closed'};
 const DEF_SALES=['Dan','Pina','Shaffaat','Omer','Storme'];
 const DEF_OUT=['Email','Call','Whatsapp','LinkedIn','Form','Website','Met','Scheduled','Replied'];
-const COLS=[
-  {k:'company',l:'Company',w:220,t:'text'},
-  {k:'date',l:'Date',w:84,t:'auto'},
-  {k:'sales',l:'Sales',w:76,t:'combo',list:'sales',av:true},
-  {k:'country',l:'Country',w:68,t:'text',upper:true},
-  {k:'volume',l:'Volume',w:72,t:'num'},
-  {k:'status',l:'Status',w:64,t:'status'},
-  {k:'fu',l:'FU',w:84,t:'date'},
-  {k:'cls',l:'Class',w:130,t:'combo',list:'cls'},
-  {k:'updates',l:'Updates',w:440,t:'updates'},
-  {k:'outreach',l:'Outreach',w:92,t:'combo',list:'outreach'},
-  {k:'website',l:'Website',w:170,t:'link'},
-  {k:'contact',l:'Contact',w:160,t:'text'},
-  {k:'email',l:'Email',w:210,t:'text'},
-  {k:'phone',l:'Phone',w:150,t:'text'},
-];
-const DEF_W=Object.fromEntries(COLS.map(c=>[c.k,c.w]));
+const BOARDS={
+  sales:{label:'Sales Pipeline',sort:{k:'date',dir:-1},fk:['status','sales','fu','country','cls'],cols:[
+    {k:'company',l:'Company',w:220,t:'text'},
+    {k:'date',l:'Date',w:84,t:'auto'},
+    {k:'sales',l:'Sales',w:76,t:'combo',list:'sales',av:true},
+    {k:'country',l:'Country',w:68,t:'text',upper:true},
+    {k:'volume',l:'Volume',w:72,t:'num'},
+    {k:'status',l:'Status',w:64,t:'status'},
+    {k:'fu',l:'FU',w:84,t:'date'},
+    {k:'cls',l:'Class',w:130,t:'combo',list:'cls'},
+    {k:'updates',l:'Updates',w:440,t:'updates'},
+    {k:'outreach',l:'Outreach',w:92,t:'combo',list:'outreach'},
+    {k:'website',l:'Website',w:170,t:'link'},
+    {k:'contact',l:'Contact',w:160,t:'text'},
+    {k:'email',l:'Email',w:210,t:'text'},
+    {k:'phone',l:'Phone',w:150,t:'text'},
+  ]},
+  prospects:{label:'Importer Prospects',sort:{k:'company',dir:1},fk:['status','sales','fu','sector','china'],cols:[
+    {k:'company',l:'Company',w:220,t:'text'},
+    {k:'website',l:'Website',w:150,t:'link'},
+    {k:'sector',l:'Sector',w:140,t:'combo',list:'sector'},
+    {k:'china',l:'China sourcing',w:120,t:'combo',list:'china'},
+    {k:'volume',l:'Volume',w:160,t:'text'},
+    {k:'sales',l:'Sales',w:76,t:'combo',list:'sales',av:true},
+    {k:'status',l:'Status',w:64,t:'status'},
+    {k:'o1',l:'Outreach 1',w:92,t:'date'},
+    {k:'o2',l:'Outreach 2',w:92,t:'date'},
+    {k:'o3',l:'Outreach 3',w:92,t:'date'},
+    {k:'fu',l:'Next FU',w:90,t:'date'},
+    {k:'updates',l:'Updates',w:300,t:'updates'},
+    {k:'contact',l:'Contact',w:150,t:'text'},
+    {k:'title',l:'Job title',w:150,t:'text'},
+    {k:'email',l:'Email',w:200,t:'text'},
+    {k:'linkedin',l:'LinkedIn',w:170,t:'text'},
+    {k:'notes',l:'Notes',w:300,t:'text'},
+  ]},
+};
+const BOARD_KEYS=Object.keys(BOARDS);
+const FDEF={status:{lab:'statuses',name:'Status'},sales:{lab:'sales',name:'Sales'},fu:{lab:'follow ups',name:'Follow up'},country:{lab:'countries',name:'Country'},cls:{lab:'classes',name:'Class'},sector:{lab:'sectors',name:'Sector'},china:{lab:'china sourcing',name:'China sourcing'}};
+const ALLFK=['status','sales','fu','country','cls','sector','china'];
+let activeBoard='sales';
+let COLS=BOARDS[activeBoard].cols;
+let DEF_W=Object.fromEntries(COLS.map(c=>[c.k,c.w]));
+const activeFK=()=>BOARDS[activeBoard].fk;
+const boardOf=L=>(L&&BOARDS[L.board])?L.board:'sales';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -314,14 +342,22 @@ let sel=null;              // {id,c} anchor cell
 let selEnd=null;           // {id,c} other corner when a range is selected
 let editing=null;          // {id,c,el,orig}
 let popId=null, editUpd=null, menuId=null;
-let sort=store.get('sort')||{k:'date',dir:-1};
-const FKEYS=['status','sales','fu','country','cls'];
-const FLAB={status:'statuses',sales:'sales',fu:'follow ups',country:'countries',cls:'classes'};
-const filt=Object.assign({q:'',status:[],sales:[],fu:[],country:[],cls:[]},store.get('filt')||{});
-FKEYS.forEach(k=>{ if(!Array.isArray(filt[k])) filt[k]=filt[k]?[String(filt[k])]:[]; });
-const only=(k,v)=>filt[k].length===1&&filt[k][0]===v;
+const FLAB=Object.fromEntries(Object.entries(FDEF).map(([k,v])=>[k,v.lab]));
+let sort=BOARDS[activeBoard].sort;
+const filt={q:'',status:[],sales:[],fu:[],country:[],cls:[],sector:[],china:[]};
+function loadFilt(){const s=store.get('filt-'+activeBoard)||{};filt.q=s.q||'';ALLFK.forEach(k=>filt[k]=Array.isArray(s[k])?s[k]:[]);}
+const only=(k,v)=>(filt[k]||[]).length===1&&filt[k][0]===v;
 const names={};
-(store.get('widths')&&Object.entries(store.get('widths')).forEach(([k,w])=>{const c=COLS.find(x=>x.k===k);if(c&&w>=40&&!(k==='status'&&w===182)&&!(k==='sales'&&w===96)) c.w=w}));
+function loadBoardState(){
+  const b=store.get('board'); activeBoard=(b&&BOARDS[b])?b:'sales';
+  COLS=BOARDS[activeBoard].cols; DEF_W=Object.fromEntries(COLS.map(c=>[c.k,c.w]));
+  const sv=store.get('widths-'+activeBoard); if(sv) Object.entries(sv).forEach(([k,w])=>{const c=COLS.find(x=>x.k===k);if(c&&w>=40) c.w=w});
+  sort=store.get('sort-'+activeBoard)||BOARDS[activeBoard].sort;
+  if(!COLS.find(c=>c.k===sort.k)) sort=BOARDS[activeBoard].sort;
+  loadFilt();
+}
+function saveSort(){store.set('sort-'+activeBoard,sort)}
+loadBoardState();
 
 /* ---------- helpers on lead data ---------- */
 function sortedUpdates(L){
@@ -363,9 +399,9 @@ function avatars(s){
   return ns.map(n=>{const m=iniMap[n]||{ini:n[0],bg:'#566479',full:n};return `<span class="av" style="background:${m.bg}" title="${esc(m.full)}">${esc(m.ini)}</span>`}).join('');
 }
 function lists(){
-  const s=new Set(DEF_SALES),c=new Set(),o=new Set(DEF_OUT);
-  for(const L of leads.values()){ if(L.sales) s.add(L.sales); if(L.cls) c.add(L.cls); if(L.outreach) o.add(L.outreach); }
-  return {sales:[...s].sort(),cls:[...c].sort(),outreach:[...o].sort()};
+  const s=new Set(DEF_SALES),c=new Set(),o=new Set(DEF_OUT),se=new Set(['Furniture','Gifts & Homeware','Clothing & Textiles','Toys & Games']),ch=new Set(['Confirmed','Likely']);
+  for(const L of leads.values()){ if(L.sales) s.add(L.sales); if(L.cls) c.add(L.cls); if(L.outreach) o.add(L.outreach); if(L.sector) se.add(L.sector); if(L.china) ch.add(L.china); }
+  return {sales:[...s].sort(),cls:[...c].sort(),outreach:[...o].sort(),sector:[...se].sort(),china:[...ch].sort()};
 }
 function fuState(L){
   if(!L.fu||L.status===0) return '';
@@ -391,18 +427,24 @@ function fuMatch(L,f,t,wk){
 }
 const countryKey=L=>String(L.country||'').trim().toUpperCase()||'__none';
 const clsKey=L=>String(L.cls||'').trim()||'__none';
+const sectorKey=L=>String(L.sector||'').trim()||'__none';
+const chinaKey=L=>String(L.china||'').trim()||'__none';
+const keyFns={country:countryKey,cls:clsKey,sector:sectorKey,china:chinaKey};
 function compute(){
   const q=filt.q.trim().toLowerCase();
   const t=todayISO(), wk=addDays(t,7);
   const out=[];
   for(const [id,L] of leads){
+    if(boardOf(L)!==activeBoard) continue;
     if(filt.status.length && !filt.status.some(s=>statusMatch(L,s))) continue;
     if(filt.sales.length){ const ns=salesNames(L.sales).map(person); if(!filt.sales.some(s=>s==='__none'?!ns.length:ns.includes(s))) continue; }
     if(filt.fu.length && !filt.fu.some(f=>fuMatch(L,f,t,wk))) continue;
     if(filt.country.length && !filt.country.includes(countryKey(L))) continue;
     if(filt.cls.length && !filt.cls.includes(clsKey(L))) continue;
+    if(filt.sector.length && !filt.sector.includes(sectorKey(L))) continue;
+    if(filt.china.length && !filt.china.includes(chinaKey(L))) continue;
     if(q){
-      const hay=[L.company,L.contact,L.email,L.country,L.cls,L.sales,L.phone,L.website,...(L.updates||[]).map(u=>u.t)].join(' ').toLowerCase();
+      const hay=[L.company,L.contact,L.title,L.email,L.linkedin,L.country,L.cls,L.sector,L.china,L.sales,L.phone,L.website,L.volume,L.notes,...(L.updates||[]).map(u=>u.t)].join(' ').toLowerCase();
       if(!hay.includes(q)) continue;
     }
     out.push(id);
@@ -434,7 +476,7 @@ function cellHTML(L,c,i){
     case 'auto': inner=esc(fmt(v)); cls+=' muted'; break;
     case 'num': inner=v==null?'':esc(Number(v).toLocaleString('en-GB')); cls+=' num'; break;
     case 'status': inner=v==null?'':`<span class="pill s${v}" title="${esc(STAGES[v])}">${v}</span>`; cls+=' num'; break;
-    case 'date': inner=esc(fmt(v)); const s=fuState(L); if(s) cls+=' '+s; break;
+    case 'date': inner=esc(fmt(v)); if(c.k==='fu'){const s=fuState(L); if(s) cls+=' '+s;} break;
     case 'updates': {
       const u=sortedUpdates(L), n=u.length; cls+=' upd';
       if(n){const f=u[0]; inner=`<span class="uc">${n}</span><span class="ud">${f.d?esc(fmt(f.d)):'earlier'}</span>${esc(f.t)}`;}
@@ -472,6 +514,7 @@ function renderKpis(){
   const t=todayISO(), wk=addDays(t,7);
   let tot=0,act=0,won=0,lost=0,over=0,soon=0;
   for(const L of leads.values()){
+    if(boardOf(L)!==activeBoard) continue;
     tot++; if(L.status>=1&&L.status<=4) act++; if(L.status===5) won++; if(L.status===0) lost++;
     if(L.fu&&L.status!==0){ if(L.fu<t) over++; else if(L.fu<=wk) soon++; }
   }
@@ -488,7 +531,7 @@ function renderKpis(){
 }
 function fOptions(k){
   const cnt={}, inc=v=>{cnt[v]=(cnt[v]||0)+1};
-  const all=[...leads.values()];
+  const all=[...leads.values()].filter(L=>boardOf(L)===activeBoard);
   if(k==='status'){
     all.forEach(L=>{inc(L.status==null?'none':String(L.status)); if(statusMatch(L,'active')) inc('active')});
     return [['active','Active (1 to 4)'],...[5,4,3,2,1,0].map(s=>[String(s),s+' · '+STAGES[s]]),['none','No status']].map(([v,l])=>({v,l,n:cnt[v]||0}));
@@ -503,7 +546,7 @@ function fOptions(k){
     all.forEach(L=>{const s=[...new Set(salesNames(L.sales).map(person))]; if(!s.length) inc('__none'); s.forEach(n=>{ns.add(n);inc(n)})});
     return [...[...ns].sort().map(n=>({v:n,l:n+(iniMap[n]?' ('+iniMap[n].ini+')':''),n:cnt[n]||0})),{v:'__none',l:'No one',n:cnt.__none||0}];
   }
-  const key=k==='country'?countryKey:clsKey;
+  const key=keyFns[k]||clsKey;
   all.forEach(L=>inc(key(L)));
   const vals=Object.keys(cnt).filter(v=>v!=='__none').sort((a,b)=>a.localeCompare(b));
   return [...vals.map(v=>({v,l:v,n:cnt[v]})),...(cnt.__none?[{v:'__none',l:'(blank)',n:cnt.__none}]:[])];
@@ -530,12 +573,15 @@ function msChanged(k){
   msLabel(k); saveFilt(); render();
 }
 function fillFilters(){
-  FKEYS.forEach(renderMs);
+  const fk=activeFK();
+  $('fPanel').innerHTML=fk.map(k=>`<label>${esc(FDEF[k].name)}</label><div class="ms" data-f="${k}"></div>`).join('')+`<button class="btn" id="fClear" type="button">Clear filters</button>`;
+  $('fClear').onclick=()=>{fk.forEach(k=>filt[k]=[]);saveFilt();fillFilters();render()};
+  fk.forEach(renderMs);
   $('q').value=filt.q; updFCount();
   $('upStatus').innerHTML='<option value="">Keep</option>'+[5,4,3,2,1,0].map(s=>`<option value="${s}">${s} · ${STAGES[s]}</option>`).join('');
 }
-function saveFilt(){store.set('filt',filt);updFCount()}
-function updFCount(){const n=FKEYS.filter(k=>filt[k].length).length;const c=$('fCount');c.textContent=n;c.classList.toggle('on',n>0)}
+function saveFilt(){store.set('filt-'+activeBoard,filt);updFCount()}
+function updFCount(){const n=activeFK().filter(k=>filt[k].length).length;const c=$('fCount');c.textContent=n;c.classList.toggle('on',n>0)}
 
 /* ---------- selection & editing ---------- */
 function tdOf(id,c){const tr=$('tb').querySelector(`tr[data-id="${CSS.escape(id)}"]`);return tr?tr.children[c+1]:null}
@@ -714,10 +760,13 @@ async function addLead(){
   if(!col){ showLogin(); return; }
   if(!canWrite){ toast('You have view access only.'); return; }
   const id=newId('n');
-  const data={company:'',date:todayISO(),sales:'',country:'',volume:null,status:null,fu:'',cls:'',outreach:'',website:'',contact:'',email:'',phone:'',updates:[],order:-Date.now(),createdBy:myId||null};
+  const base={company:'',date:todayISO(),sales:'',status:null,fu:'',website:'',contact:'',email:'',updates:[],order:-Date.now(),createdBy:myId||null,board:activeBoard};
+  const data=activeBoard==='prospects'
+    ? {...base,sector:'',china:'',volume:'',o1:'',o2:'',o3:'',title:'',linkedin:'',notes:''}
+    : {...base,country:'',volume:null,cls:'',outreach:'',phone:''};
   leads.set(id,data);
-  sort={k:'date',dir:-1}; store.set('sort',sort);
-  filt.q='';FKEYS.forEach(k=>filt[k]=[]);saveFilt();fillFilters();
+  sort=BOARDS[activeBoard].sort; saveSort();
+  filt.q='';ALLFK.forEach(k=>filt[k]=[]);saveFilt();fillFilters();
   renderHead(); render();
   $('wrap').scrollTop=0; $('wrap').scrollLeft=0;
   select(id,0); startEdit(id,0);
@@ -737,7 +786,7 @@ function openPop(id){
   popId=id; editUpd=null;
   const L=leads.get(id);
   $('popTitle').textContent=L.company||'Untitled lead';
-  $('upText').value=''; $('upDate').value=todayISO(); $('upFu').value=L.fu||''; $('upStatus').value='';
+  $('upText').value=''; $('upDate').value=todayISO(); $('upFu').value=addDays(todayISO(),7); $('upStatus').value='';
   $('popForm').style.display=canWrite&&col?'':'none';
   renderPopList();
   const pop=$('pop'); pop.classList.add('show');
@@ -807,8 +856,8 @@ $('th').addEventListener('click',ev=>{
   if(ev.target.closest('.rz')||justResized) return;
   const th=ev.target.closest('th[data-k]'); if(!th) return;
   const k=th.dataset.k;
-  sort = sort.k===k?{k,dir:-sort.dir}:{k,dir:['date','volume','status','updates'].includes(k)?-1:1};
-  store.set('sort',sort); renderHead(); render();
+  sort = sort.k===k?{k,dir:-sort.dir}:{k,dir:['date','volume','status','updates','o1','o2','o3'].includes(k)?-1:1};
+  saveSort(); renderHead(); render();
 });
 let drag=null, dragged=false;
 $('tb').addEventListener('mousedown',ev=>{
@@ -905,16 +954,15 @@ $('fPanel').addEventListener('input',ev=>{
 $('kpis').addEventListener('click',ev=>{
   const k=ev.target.closest('[data-act]'); if(!k) return;
   const a=k.dataset.act;
-  if(a==='all'){FKEYS.forEach(k=>filt[k]=[]);filt.q=''}
+  if(a==='all'){ALLFK.forEach(k=>filt[k]=[]);filt.q=''}
   else if(a==='active') filt.status=only('status','active')?[]:['active'];
   else if(a==='won') filt.status=only('status','5')?[]:['5'];
-  else if(a==='over'||a==='week'){filt.fu=only('fu',a)?[]:[a]; if(filt.fu.length){sort={k:'fu',dir:1};store.set('sort',sort);renderHead()}}
+  else if(a==='over'||a==='week'){filt.fu=only('fu',a)?[]:[a]; if(filt.fu.length){sort={k:'fu',dir:1};saveSort();renderHead()}}
   saveFilt(); fillFilters(); render();
 });
 $('kpis').addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){const k=ev.target.closest('[data-act]');if(k){ev.preventDefault();k.click()}}});
 $('addLead').onclick=addLead;
 $('fBtn').onclick=()=>{const p=$('fPanel');const on=!p.classList.contains('show');p.classList.toggle('show',on);$('fBtn').setAttribute('aria-expanded',on)};
-$('fClear').onclick=()=>{FKEYS.forEach(k=>filt[k]=[]);saveFilt();fillFilters();render()};
 document.addEventListener('mousedown',ev=>{
   if(!ev.target.closest('.fwrap')){$('fPanel').classList.remove('show');$('fBtn').setAttribute('aria-expanded','false');msClose()}
   else if(!ev.target.closest('.ms')) msClose();
@@ -924,7 +972,7 @@ $('xlBtn').onclick=exportXlsx;
 /* ---------- column resizing ---------- */
 let justResized=false;
 function tableWidth(){return 44+COLS.reduce((a,c)=>a+c.w,0)}
-function saveWidths(){store.set('widths',Object.fromEntries(COLS.map(c=>[c.k,c.w])))}
+function saveWidths(){store.set('widths-'+activeBoard,Object.fromEntries(COLS.map(c=>[c.k,c.w])))}
 $('th').addEventListener('pointerdown',ev=>{
   const h=ev.target.closest('.rz'); if(!h) return;
   ev.preventDefault(); ev.stopPropagation();
@@ -1020,7 +1068,21 @@ async function runImport(file){
           status:st==null?null:Math.round(st),fu:iso(r[6]),cls:str(r[7]),outreach:str(r[9]),website:str(r[10]),
           contact:str(r[11]),email:str(r[12]),phone:str(r[13]),order:i+1,updates:ups}});
       }
-    } else throw new Error('this file has no Leads or Pipeline tab (it has: '+wb.SheetNames.join(', ')+')');
+    } else if(find('master prospect list')){
+      const dt=v=>{ const s=str(v); const m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:(iso(v)||''); };
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[find('master prospect list')],{defval:'',raw:true});
+      let i=0;
+      for(const r of rows){
+        const company=str(r['Company name']); if(!company) continue; i++;
+        const ostat=str(r['Outreach Status']).toLowerCase();
+        const o1=/email\s*1|sent/.test(ostat)?dt(r['Date Sent']):'';
+        docs.push({id:'p'+String(i).padStart(4,'0'),data:{board:'prospects',company,
+          website:str(r['Website']),sector:str(r['Sector']),china:str(r['China sourcing']),
+          volume:str(r['Volume']),notes:str(r['Notes']),contact:str(r['Contact Name']),title:str(r['Job Title']),
+          email:str(r['Email']),linkedin:str(r['LinkedIn']),o1,o2:'',o3:'',fu:'',
+          status:ostat.includes('skip')?0:null,sales:'',date:o1||'',order:i,updates:[]}});
+      }
+    } else throw new Error('this file has no Leads, Pipeline or Master Prospect List tab (it has: '+wb.SheetNames.join(', ')+')');
     if(!docs.length) throw new Error('no leads found in the file');
     notice(`<span id="impTxt">Importing 0 of ${docs.length}…</span><div class="bar"><i id="impBar"></i></div>`);
     for(let i=0;i<docs.length;i+=400){
@@ -1049,6 +1111,24 @@ async function exportXlsx(){
     const D=iso=>{ if(!iso) return ''; const m=String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/); return m?{t:'n',v:(Date.UTC(+m[1],+m[2]-1,+m[3])-Date.UTC(1899,11,30))/864e5,z:'dd/mm/yyyy'}:''; };
     const opt={};
     const wb=XLSX.utils.book_new();
+    if(activeBoard!=='sales'){
+      const cols=COLS.filter(c=>c.t!=='updates');
+      const pa=[cols.map(c=>c.l).concat(['Last update date','Last update','Updates','ID'])];
+      ids.forEach(id=>{const L=leads.get(id),u=latest(L);
+        pa.push(cols.map(c=>{const v=L[c.k]; return (c.t==='date'||c.t==='auto')?D(v):(v==null?'':v);})
+          .concat([u?(u.d?D(u.d):'Earlier'):'',u?u.t:'',(L.updates||[]).length,id]));});
+      const wsp=XLSX.utils.aoa_to_sheet(pa,opt);
+      wsp['!cols']=cols.map(c=>({wch:Math.max(8,Math.min(42,Math.round(c.w/7)))})).concat([{wch:13},{wch:60},{wch:8},{wch:12}]);
+      wsp['!autofilter']={ref:wsp['!ref']};
+      XLSX.utils.book_append_sheet(wb,wsp,'Prospects');
+      const ua=[['Company','Date','Update','By','Before','Lead ID','ID','Logged at']];
+      ids.forEach(id=>{const L=leads.get(id); sortedUpdates(L).forEach(u=>ua.push([L.company||'',D(u.d),u.t||'',u.by||'',u.before||'',id,u.id||'',u.at||'']))});
+      const wsu=XLSX.utils.aoa_to_sheet(ua,opt); wsu['!cols']=[32,11,80,10,11,14,16,22].map(w=>({wch:w})); wsu['!autofilter']={ref:wsu['!ref']};
+      XLSX.utils.book_append_sheet(wb,wsu,'Updates');
+      XLSX.writeFile(wb,`Canopi ${BOARDS[activeBoard].label} ${t}.xlsx`);
+      toast(`Downloaded ${nf(ids.length)} prospect${ids.length===1?'':'s'} to Excel.`);
+      exporting=false; $('xlBtn').disabled=false; return;
+    }
     // Leads
     const LH=['Company','Date','Sales','Country','Volume','Status','Stage','FU','Class','Last update date','Last update','Updates','Outreach','Website','Contact','Email','Phone','ID'];
     const la=[LH];
@@ -1067,7 +1147,7 @@ async function exportXlsx(){
     ws2['!autofilter']={ref:ws2['!ref']};
     XLSX.utils.book_append_sheet(wb,ws2,'Updates');
     // Summary
-    const fdesc=FKEYS.filter(k=>filt[k].length).map(k=>{const o=fOptions(k);return k[0].toUpperCase()+FLAB[k].slice(1)+': '+filt[k].map(v=>(o.find(x=>x.v===v)||{l:v}).l).join(', ')});
+    const fdesc=activeFK().filter(k=>filt[k].length).map(k=>{const o=fOptions(k);return k[0].toUpperCase()+FLAB[k].slice(1)+': '+filt[k].map(v=>(o.find(x=>x.v===v)||{l:v}).l).join(', ')});
     if(filt.q.trim()) fdesc.push('Search: '+filt.q.trim());
     const sa=[['Canopi Sales Pipeline'],['Exported',D(t),'by',myId||''],['Leads',ids.length],['Filters',fdesc.length?fdesc.join(' | '):'None, all leads'],[],
       ['Stage','Leads','Volume']];
@@ -1110,8 +1190,36 @@ $('gReset').onclick=async()=>{
 $('meBtn').onclick=()=>{ if(confirmOut){ auth.signOut(); return; } confirmOut=true; $('meBtn').textContent='Sign out?'; setTimeout(()=>{confirmOut=false; $('meBtn').textContent=myId||'Sign in';},3000); };
 let confirmOut=false;
 
+/* ---------- boards / tabs ---------- */
+function renderTabs(){
+  $('tabs').innerHTML=BOARD_KEYS.map(b=>`<button type="button" class="tab${b===activeBoard?' on':''}" data-board="${esc(b)}" role="tab" aria-selected="${b===activeBoard}">${esc(BOARDS[b].label)}</button>`).join('');
+  $('h1').textContent=BOARDS[activeBoard].label;
+}
+function switchBoard(b){
+  if(!BOARDS[b]||b===activeBoard) return;
+  if(editing) commit(); closePop(); closeMenu();
+  sel=null; selEnd=null; clearRange();
+  activeBoard=b; store.set('board',b);
+  COLS=BOARDS[b].cols; DEF_W=Object.fromEntries(COLS.map(c=>[c.k,c.w]));
+  const sv=store.get('widths-'+b); COLS.forEach(c=>{const w=sv&&sv[c.k]; c.w=(w&&w>=40)?w:DEF_W[c.k];});
+  sort=store.get('sort-'+b)||BOARDS[b].sort; if(!COLS.find(c=>c.k===sort.k)) sort=BOARDS[b].sort;
+  loadFilt(); $('q').value=filt.q;
+  renderTabs(); renderHead(); fillFilters(); render();
+  $('wrap').scrollTop=0; $('wrap').scrollLeft=0;
+  maybeOfferProspectImport();
+}
+$('tabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-board]'); if(b) switchBoard(b.dataset.board);});
+function maybeOfferProspectImport(){
+  if(activeBoard!=='prospects'){ if(!importing) notice(''); return; }
+  if(myEmail!==OWNER_EMAIL||!col) return;
+  const has=[...leads.values()].some(L=>boardOf(L)==='prospects');
+  if(has){ if(!importing) notice(''); return; }
+  notice(`<span>No importer prospects loaded yet. Import <b>UK_Importer_Prospects.xlsx</b> to load the list.</span><label class="btn primary" for="impFile" style="display:inline-flex;align-items:center">Choose the file</label><input type="file" id="impFile" accept=".xlsx" hidden>`);
+  $('impFile').onchange=e=>{const f=e.target.files[0]; if(f) runImport(f);};
+}
+
 /* ---------- boot ---------- */
-buildInitials(); renderHead(); fillFilters(); render();
+renderTabs(); buildInitials(); renderHead(); fillFilters(); render();
 let unsub=null;
 (function(){
   if(firebaseConfig.apiKey==='PASTE'){ loaded=true; render(); notice('Setup is not finished: paste the Firebase config at the top of index.html.'); return; }
@@ -1136,7 +1244,8 @@ let unsub=null;
       if(!snap.metadata.fromCache){
         clearTimeout(slow);
         if(!loaded){ loaded=true; if(!importing) notice(''); }
-        if(!leads.size&&!importing) offerImport();
+        if(!leads.size&&!importing&&activeBoard==='sales') offerImport();
+        else if(activeBoard==='prospects') maybeOfferProspectImport();
       }
       if(first||snap.docChanges().length>5){ buildInitials(); renderLists(); fillFilters(); first=false; }
       scheduleRender();
