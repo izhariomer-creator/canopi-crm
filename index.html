@@ -1211,7 +1211,7 @@ function switchBoard(b){
 $('tabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-board]'); if(b) switchBoard(b.dataset.board);});
 function maybeOfferProspectImport(){
   if(activeBoard!=='prospects'){ if(!importing) notice(''); return; }
-  if(myEmail!==OWNER_EMAIL||!col) return;
+  if(!col||(myEmail!==OWNER_EMAIL&&myEmail!=='daniel.b@canopilog.com')) return;
   const has=[...leads.values()].some(L=>boardOf(L)==='prospects');
   if(has){ if(!importing) notice(''); return; }
   notice(`<span>No importer prospects loaded yet. Import <b>UK_Importer_Prospects.xlsx</b> to load the list.</span><label class="btn primary" for="impFile" style="display:inline-flex;align-items:center">Choose the file</label><input type="file" id="impFile" accept=".xlsx" hidden>`);
