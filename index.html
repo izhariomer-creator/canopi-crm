@@ -282,15 +282,15 @@ const DEF_SALES=['Dan','Pina','Shaffaat','Omer','Storme'];
 const DEF_OUT=['Email','Call','Whatsapp','LinkedIn','Form','Website','Met','Scheduled','Replied'];
 const BOARDS={
   sales:{label:'Sales Pipeline',sort:{k:'date',dir:-1},fk:['status','sales','fu','country','cls'],cols:[
-    {k:'company',l:'Company',w:190,t:'text'},
-    {k:'date',l:'Date',w:78,t:'auto'},
-    {k:'sales',l:'Sales',w:56,t:'combo',list:'sales',av:true},
-    {k:'country',l:'Country',w:64,t:'text',upper:true},
-    {k:'volume',l:'Volume',w:62,t:'num'},
-    {k:'status',l:'Status',w:56,t:'status'},
-    {k:'fu',l:'FU',w:78,t:'date'},
-    {k:'cls',l:'Class',w:110,t:'combo',list:'cls'},
-    {k:'updates',l:'Updates',w:420,t:'updates'},
+    {k:'company',l:'Company',w:152,t:'text'},
+    {k:'date',l:'Date',w:71,t:'auto'},
+    {k:'sales',l:'Sales',w:46,t:'combo',list:'sales',av:true},
+    {k:'country',l:'Country',w:46,t:'text',upper:true},
+    {k:'volume',l:'Volume',w:53,t:'num'},
+    {k:'status',l:'Status',w:51,t:'status'},
+    {k:'fu',l:'FU',w:70,t:'date'},
+    {k:'cls',l:'Class',w:102,t:'combo',list:'cls'},
+    {k:'updates',l:'Updates',w:687,t:'updates'},
     {k:'outreach',l:'Outreach',w:78,t:'combo',list:'outreach'},
     {k:'website',l:'Website',w:140,t:'link'},
     {k:'contact',l:'Contact',w:130,t:'text'},
@@ -320,7 +320,7 @@ const BOARDS={
 const BOARD_KEYS=Object.keys(BOARDS);
 Object.values(BOARDS).forEach(b=>b.cols.forEach(c=>c.dw=c.w));   // remember the defaults
 const FIT_MIN=320;            // narrowest the Updates column is auto-fitted to
-const WKEY='widths2-';        // v2: tighter defaults, Updates auto-fits the screen
+const WKEY='widths3-';        // v3: Omer's widths as defaults
 const FDEF={status:{lab:'statuses',name:'Status'},sales:{lab:'sales',name:'Sales'},fu:{lab:'follow ups',name:'Follow up'},country:{lab:'countries',name:'Country'},cls:{lab:'classes',name:'Class'},sector:{lab:'sectors',name:'Sector'},china:{lab:'china sourcing',name:'China sourcing'}};
 const ALLFK=['status','sales','fu','country','cls','sector','china'];
 let activeBoard='sales';
@@ -374,9 +374,7 @@ function fitCols(){
   const sb=wrap.scrollHeight>wrap.clientHeight?0:scrollbarW();
   const avail=wrap.clientWidth-sb-44-1; if(avail<200) return;
   const others=COLS.reduce((a,c)=>c===f?a:a+c.w,0);
-  if(avail-others>=FIT_MIN){ f.w=avail-others; return; }
-  const before=COLS.slice(0,COLS.indexOf(f)).reduce((a,c)=>a+c.w,0);
-  f.w=Math.max(FIT_MIN,avail-before);
+  f.w=Math.max(f.dw,avail-others);
 }
 function saveSort(){store.set('sort-'+activeBoard,sort)}
 loadBoardState();
