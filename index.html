@@ -282,47 +282,50 @@ const DEF_SALES=['Dan','Pina','Shaffaat','Omer','Storme'];
 const DEF_OUT=['Email','Call','Whatsapp','LinkedIn','Form','Website','Met','Scheduled','Replied'];
 const BOARDS={
   sales:{label:'Sales Pipeline',sort:{k:'date',dir:-1},fk:['status','sales','fu','country','cls'],cols:[
-    {k:'company',l:'Company',w:220,t:'text'},
-    {k:'date',l:'Date',w:84,t:'auto'},
-    {k:'sales',l:'Sales',w:76,t:'combo',list:'sales',av:true},
-    {k:'country',l:'Country',w:68,t:'text',upper:true},
-    {k:'volume',l:'Volume',w:72,t:'num'},
-    {k:'status',l:'Status',w:64,t:'status'},
-    {k:'fu',l:'FU',w:84,t:'date'},
-    {k:'cls',l:'Class',w:130,t:'combo',list:'cls'},
-    {k:'updates',l:'Updates',w:440,t:'updates'},
-    {k:'outreach',l:'Outreach',w:92,t:'combo',list:'outreach'},
-    {k:'website',l:'Website',w:170,t:'link'},
-    {k:'contact',l:'Contact',w:160,t:'text'},
-    {k:'email',l:'Email',w:210,t:'text'},
-    {k:'phone',l:'Phone',w:150,t:'text'},
+    {k:'company',l:'Company',w:190,t:'text'},
+    {k:'date',l:'Date',w:78,t:'auto'},
+    {k:'sales',l:'Sales',w:56,t:'combo',list:'sales',av:true},
+    {k:'country',l:'Country',w:64,t:'text',upper:true},
+    {k:'volume',l:'Volume',w:62,t:'num'},
+    {k:'status',l:'Status',w:56,t:'status'},
+    {k:'fu',l:'FU',w:78,t:'date'},
+    {k:'cls',l:'Class',w:110,t:'combo',list:'cls'},
+    {k:'updates',l:'Updates',w:420,t:'updates'},
+    {k:'outreach',l:'Outreach',w:78,t:'combo',list:'outreach'},
+    {k:'website',l:'Website',w:140,t:'link'},
+    {k:'contact',l:'Contact',w:130,t:'text'},
+    {k:'email',l:'Email',w:180,t:'text'},
+    {k:'phone',l:'Phone',w:132,t:'text'},
   ]},
   prospects:{label:'Far East Imports',sort:{k:'company',dir:1},fk:['status','sales','fu','sector','china'],cols:[
-    {k:'company',l:'Company',w:220,t:'text'},
-    {k:'website',l:'Website',w:150,t:'link'},
-    {k:'sector',l:'Sector',w:140,t:'combo',list:'sector'},
-    {k:'china',l:'China sourcing',w:120,t:'combo',list:'china'},
-    {k:'volume',l:'Volume',w:160,t:'text'},
-    {k:'sales',l:'Sales',w:76,t:'combo',list:'sales',av:true},
-    {k:'status',l:'Status',w:64,t:'status'},
-    {k:'o1',l:'Outreach 1',w:92,t:'date'},
-    {k:'o2',l:'Outreach 2',w:92,t:'date'},
-    {k:'o3',l:'Outreach 3',w:92,t:'date'},
-    {k:'fu',l:'Next FU',w:90,t:'date'},
+    {k:'company',l:'Company',w:190,t:'text'},
+    {k:'website',l:'Website',w:140,t:'link'},
+    {k:'sector',l:'Sector',w:120,t:'combo',list:'sector'},
+    {k:'china',l:'China sourcing',w:108,t:'combo',list:'china'},
+    {k:'volume',l:'Volume',w:120,t:'text'},
+    {k:'sales',l:'Sales',w:56,t:'combo',list:'sales',av:true},
+    {k:'status',l:'Status',w:56,t:'status'},
+    {k:'o1',l:'Outreach 1',w:80,t:'date'},
+    {k:'o2',l:'Outreach 2',w:80,t:'date'},
+    {k:'o3',l:'Outreach 3',w:80,t:'date'},
+    {k:'fu',l:'Next FU',w:78,t:'date'},
     {k:'updates',l:'Updates',w:300,t:'updates'},
-    {k:'contact',l:'Contact',w:150,t:'text'},
-    {k:'title',l:'Job title',w:150,t:'text'},
-    {k:'email',l:'Email',w:200,t:'text'},
-    {k:'linkedin',l:'LinkedIn',w:170,t:'text'},
+    {k:'contact',l:'Contact',w:130,t:'text'},
+    {k:'title',l:'Job title',w:130,t:'text'},
+    {k:'email',l:'Email',w:180,t:'text'},
+    {k:'linkedin',l:'LinkedIn',w:150,t:'text'},
     {k:'notes',l:'Notes',w:300,t:'text'},
   ]},
 };
 const BOARD_KEYS=Object.keys(BOARDS);
+Object.values(BOARDS).forEach(b=>b.cols.forEach(c=>c.dw=c.w));   // remember the defaults
+const FIT_MIN=320;            // narrowest the Updates column is auto-fitted to
+const WKEY='widths2-';        // v2: tighter defaults, Updates auto-fits the screen
 const FDEF={status:{lab:'statuses',name:'Status'},sales:{lab:'sales',name:'Sales'},fu:{lab:'follow ups',name:'Follow up'},country:{lab:'countries',name:'Country'},cls:{lab:'classes',name:'Class'},sector:{lab:'sectors',name:'Sector'},china:{lab:'china sourcing',name:'China sourcing'}};
 const ALLFK=['status','sales','fu','country','cls','sector','china'];
 let activeBoard='sales';
 let COLS=BOARDS[activeBoard].cols;
-let DEF_W=Object.fromEntries(COLS.map(c=>[c.k,c.w]));
+let DEF_W=Object.fromEntries(COLS.map(c=>[c.k,c.dw]));
 const activeFK=()=>BOARDS[activeBoard].fk;
 const boardOf=L=>(L&&BOARDS[L.board])?L.board:'sales';
 const $=id=>document.getElementById(id);
@@ -350,11 +353,30 @@ const only=(k,v)=>(filt[k]||[]).length===1&&filt[k][0]===v;
 const names={};
 function loadBoardState(){
   const b=store.get('board'); activeBoard=(b&&BOARDS[b])?b:'sales';
-  COLS=BOARDS[activeBoard].cols; DEF_W=Object.fromEntries(COLS.map(c=>[c.k,c.w]));
-  const sv=store.get('widths-'+activeBoard); if(sv) Object.entries(sv).forEach(([k,w])=>{const c=COLS.find(x=>x.k===k);if(c&&w>=40) c.w=w});
+  COLS=BOARDS[activeBoard].cols; applyWidths(activeBoard);
   sort=store.get('sort-'+activeBoard)||BOARDS[activeBoard].sort;
   if(!COLS.find(c=>c.k===sort.k)) sort=BOARDS[activeBoard].sort;
   loadFilt();
+}
+function applyWidths(b){
+  DEF_W=Object.fromEntries(COLS.map(c=>[c.k,c.dw]));
+  const sv=store.get(WKEY+b)||{};
+  COLS.forEach(c=>{const w=sv[c.k]; c.w=(w&&w>=40)?w:c.dw; if(c.t==='updates') c.manual=!!(w&&w>=40);});
+}
+/* Updates soaks up the spare width. If every column fits on screen it fills the gap;
+   if not, it runs to the right edge so nothing up to and including Updates needs a side scroll. */
+let _sbw=null;
+function scrollbarW(){ if(_sbw==null){const d=document.createElement('div');d.style.cssText='position:absolute;top:-999px;width:100px;height:100px;overflow:scroll';document.body.appendChild(d);_sbw=d.offsetWidth-d.clientWidth;d.remove();} return _sbw; }
+function fitCols(){
+  const f=COLS.find(c=>c.t==='updates'); if(!f||f.manual) return;
+  const wrap=$('wrap'); if(!wrap) return;
+  // leave room for the vertical scrollbar even before the rows load, so the table never spills sideways
+  const sb=wrap.scrollHeight>wrap.clientHeight?0:scrollbarW();
+  const avail=wrap.clientWidth-sb-44-1; if(avail<200) return;
+  const others=COLS.reduce((a,c)=>c===f?a:a+c.w,0);
+  if(avail-others>=FIT_MIN){ f.w=avail-others; return; }
+  const before=COLS.slice(0,COLS.indexOf(f)).reduce((a,c)=>a+c.w,0);
+  f.w=Math.max(FIT_MIN,avail-before);
 }
 function saveSort(){store.set('sort-'+activeBoard,sort)}
 loadBoardState();
@@ -465,6 +487,7 @@ function compute(){
 
 /* ---------- rendering ---------- */
 function renderHead(){
+  fitCols();
   $('cg').innerHTML='<col style="width:44px">'+COLS.map(c=>`<col style="width:${c.w}px">`).join('');
   $('grid').style.width=(44+COLS.reduce((a,c)=>a+c.w,0))+'px';
   $('th').innerHTML='<tr><th class="rn" title="Row menu">#</th>'+COLS.map((c,i)=>`<th class="c${i}" data-k="${c.k}">${esc(c.l)}${sort.k===c.k?`<span class="ar">${sort.dir>0?'▲':'▼'}</span>`:''}<span class="rz" data-i="${i}" title="Drag to resize, double-click to reset"></span></th>`).join('')+'</tr>';
@@ -972,7 +995,9 @@ $('xlBtn').onclick=exportXlsx;
 /* ---------- column resizing ---------- */
 let justResized=false;
 function tableWidth(){return 44+COLS.reduce((a,c)=>a+c.w,0)}
-function saveWidths(){store.set('widths-'+activeBoard,Object.fromEntries(COLS.map(c=>[c.k,c.w])))}
+function saveWidths(){store.set(WKEY+activeBoard,Object.fromEntries(COLS.filter(c=>!(c.t==='updates'&&!c.manual)).map(c=>[c.k,c.w])))}
+let fitTimer=null;
+addEventListener('resize',()=>{clearTimeout(fitTimer);fitTimer=setTimeout(()=>{if(COLS.some(c=>c.t==='updates'&&!c.manual)) renderHead();},80);});
 $('th').addEventListener('pointerdown',ev=>{
   const h=ev.target.closest('.rz'); if(!h) return;
   ev.preventDefault(); ev.stopPropagation();
@@ -982,12 +1007,12 @@ $('th').addEventListener('pointerdown',ev=>{
   try{h.setPointerCapture(ev.pointerId)}catch(e){}
   const mv=e=>{COLS[i].w=Math.max(40,Math.round(w0+e.clientX-x0)); colEl.style.width=COLS[i].w+'px'; $('grid').style.width=tableWidth()+'px';};
   const up=()=>{h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up);
-    h.classList.remove('on');document.body.classList.remove('resizing');saveWidths();justResized=true;setTimeout(()=>justResized=false,0);};
+    h.classList.remove('on');document.body.classList.remove('resizing');if(COLS[i].t==='updates') COLS[i].manual=true;saveWidths();renderHead();justResized=true;setTimeout(()=>justResized=false,0);};
   h.addEventListener('pointermove',mv);h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up);
 });
 $('th').addEventListener('dblclick',ev=>{
   const h=ev.target.closest('.rz'); if(!h) return;
-  const c=COLS[Number(h.dataset.i)]; c.w=DEF_W[c.k]; saveWidths(); renderHead();
+  const c=COLS[Number(h.dataset.i)]; c.w=DEF_W[c.k]; if(c.t==='updates') c.manual=false; saveWidths(); renderHead();
 });
 
 function openMenu(id,td){
@@ -1200,8 +1225,7 @@ function switchBoard(b){
   if(editing) commit(); closePop(); closeMenu();
   sel=null; selEnd=null; clearRange();
   activeBoard=b; store.set('board',b);
-  COLS=BOARDS[b].cols; DEF_W=Object.fromEntries(COLS.map(c=>[c.k,c.w]));
-  const sv=store.get('widths-'+b); COLS.forEach(c=>{const w=sv&&sv[c.k]; c.w=(w&&w>=40)?w:DEF_W[c.k];});
+  COLS=BOARDS[b].cols; applyWidths(b);
   sort=store.get('sort-'+b)||BOARDS[b].sort; if(!COLS.find(c=>c.k===sort.k)) sort=BOARDS[b].sort;
   loadFilt(); $('q').value=filt.q;
   renderTabs(); renderHead(); fillFilters(); render();
