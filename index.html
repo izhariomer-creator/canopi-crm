@@ -297,22 +297,27 @@ const BOARDS={
     {k:'email',l:'Email',w:180,t:'text'},
     {k:'phone',l:'Phone',w:132,t:'text'},
   ]},
-  prospects:{label:'Far East Imports',sort:{k:'company',dir:1},fk:['status','sales','fu','sector','china'],cols:[
-    {k:'company',l:'Company',w:190,t:'text'},
+  prospects:{label:'Far East Imports',sort:{k:'company',dir:1},fk:['status','sales','fu','country','sector','china'],cols:[
+    // same columns, order and widths as Sales Pipeline (Class shows the Sector field), Far East extras after Phone
+    {k:'company',l:'Company',w:152,t:'text'},
+    {k:'date',l:'Date',w:71,t:'auto'},
+    {k:'sales',l:'Sales',w:46,t:'combo',list:'sales',av:true},
+    {k:'country',l:'Country',w:46,t:'text',upper:true},
+    {k:'volume',l:'Volume',w:53,t:'text'},
+    {k:'status',l:'Status',w:51,t:'status'},
+    {k:'fu',l:'FU',w:70,t:'date'},
+    {k:'sector',l:'Class',w:102,t:'combo',list:'sector'},
+    {k:'updates',l:'Updates',w:687,t:'updates'},
+    {k:'outreach',l:'Outreach',w:78,t:'combo',list:'outreach'},
     {k:'website',l:'Website',w:140,t:'link'},
-    {k:'sector',l:'Sector',w:120,t:'combo',list:'sector'},
+    {k:'contact',l:'Contact',w:130,t:'text'},
+    {k:'email',l:'Email',w:180,t:'text'},
+    {k:'phone',l:'Phone',w:132,t:'text'},
     {k:'china',l:'China sourcing',w:108,t:'combo',list:'china'},
-    {k:'volume',l:'Volume',w:120,t:'text'},
-    {k:'sales',l:'Sales',w:56,t:'combo',list:'sales',av:true},
-    {k:'status',l:'Status',w:56,t:'status'},
     {k:'o1',l:'Outreach 1',w:80,t:'date'},
     {k:'o2',l:'Outreach 2',w:80,t:'date'},
     {k:'o3',l:'Outreach 3',w:80,t:'date'},
-    {k:'fu',l:'Next FU',w:78,t:'date'},
-    {k:'updates',l:'Updates',w:300,t:'updates'},
-    {k:'contact',l:'Contact',w:130,t:'text'},
     {k:'title',l:'Job title',w:130,t:'text'},
-    {k:'email',l:'Email',w:180,t:'text'},
     {k:'linkedin',l:'LinkedIn',w:150,t:'text'},
     {k:'notes',l:'Notes',w:300,t:'text'},
   ]},
@@ -321,7 +326,7 @@ const BOARD_KEYS=Object.keys(BOARDS);
 Object.values(BOARDS).forEach(b=>b.cols.forEach(c=>c.dw=c.w));   // remember the defaults
 const FIT_MIN=320;            // narrowest the Updates column is auto-fitted to
 const WKEY='widths3-';        // v3: Omer's widths as defaults
-const FDEF={status:{lab:'statuses',name:'Status'},sales:{lab:'sales',name:'Sales'},fu:{lab:'follow ups',name:'Follow up'},country:{lab:'countries',name:'Country'},cls:{lab:'classes',name:'Class'},sector:{lab:'sectors',name:'Sector'},china:{lab:'china sourcing',name:'China sourcing'}};
+const FDEF={status:{lab:'statuses',name:'Status'},sales:{lab:'sales',name:'Sales'},fu:{lab:'follow ups',name:'Follow up'},country:{lab:'countries',name:'Country'},cls:{lab:'classes',name:'Class'},sector:{lab:'classes',name:'Class'},china:{lab:'china sourcing',name:'China sourcing'}};
 const ALLFK=['status','sales','fu','country','cls','sector','china'];
 let activeBoard='sales';
 let COLS=BOARDS[activeBoard].cols;
@@ -783,7 +788,7 @@ async function addLead(){
   const id=newId('n');
   const base={company:'',date:todayISO(),sales:'',status:null,fu:'',website:'',contact:'',email:'',updates:[],order:-Date.now(),createdBy:myId||null,board:activeBoard};
   const data=activeBoard==='prospects'
-    ? {...base,sector:'',china:'',volume:'',o1:'',o2:'',o3:'',title:'',linkedin:'',notes:''}
+    ? {...base,country:'',sector:'',china:'',volume:'',outreach:'',phone:'',o1:'',o2:'',o3:'',title:'',linkedin:'',notes:''}
     : {...base,country:'',volume:null,cls:'',outreach:'',phone:''};
   leads.set(id,data);
   sort=BOARDS[activeBoard].sort; saveSort();
