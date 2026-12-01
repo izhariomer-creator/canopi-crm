@@ -271,14 +271,15 @@ const TEAM = {
   "izhariomer@gmail.com": "Omer",
   "daniel.b@canopilog.com": "Dan",
   "pina@canopilog.com": "Pina",
-  "storme.v@canopilog.com": "Storme"
+  "storme.v@canopilog.com": "Storme",
+  "stella.t@canopilog.com": "Stella"
 };
 const OWNER_EMAIL = "izhariomer@gmail.com";
 /* ================================================================================================ */
 </script>
 <script>
 const STAGES={5:'Won / Fully Onboarded',4:'Confirmed / Started',3:'Quoted / Met / Positive',2:'Interested / Engaged',1:'Contacted, not working',0:'Not relevant / Closed'};
-const DEF_SALES=['Dan','Pina','Shaffaat','Omer','Storme'];
+const DEF_SALES=['Dan','Pina','Shaffaat','Omer','Storme','Stella'];
 const DEF_OUT=['Email','Call','Whatsapp','LinkedIn','Form','Website','Met','Scheduled','Replied'];
 const BOARDS={
   sales:{label:'Sales Pipeline',sort:{k:'date',dir:-1},fk:['status','sales','fu','country','cls'],cols:[
@@ -398,7 +399,7 @@ function sortedUpdates(L){
 }
 function latest(L){return sortedUpdates(L)[0]||null}
 function salesNames(s){return String(s||'').split(/[\/,&]+/).map(x=>x.trim()).filter(Boolean).map(x=>x[0].toUpperCase()+x.slice(1).toLowerCase())}
-const FULL={Dan:'Dan Bataller',Storme:'Storme Valentine',Pina:'Pina Roos',Shaffaat:'Shaffaat Jawed',Omer:'Omer Izhari'};
+const FULL={Dan:'Dan Bataller',Storme:'Storme Valentine',Pina:'Pina Roos',Shaffaat:'Shaffaat Jawed',Omer:'Omer Izhari',Stella:'Stella Ting'};
 const ALIAS={Daniel:'Dan'};
 const AV_COLORS=['#2563c9','#8e2f8a','#a14f00','#0f6e6e','#1f6b4a','#566479','#9c2018','#6b5a9e'];
 let iniMap={};
