@@ -202,6 +202,26 @@ td a.ext{color:var(--accent);text-decoration:none;margin-left:4px}
   .pop{left:16px!important;right:16px;width:auto}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* import dialog */
+.imp{position:fixed;inset:0;z-index:42;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;padding:16px}
+.imp.show{display:flex}
+.impcard{background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 36px rgba(0,0,0,.18);width:620px;max-width:100%;max-height:calc(100vh - 40px);display:flex;flex-direction:column}
+.impcard .ih{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.impcard .ih b{font:600 16px var(--font-display);flex:1}
+.impcard .ib{padding:14px 16px;overflow:auto;display:grid;gap:12px}
+.impcard .if{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.impcard .if .btn.primary{margin-left:auto}
+.impcard .seg{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.impcard .seg label{color:var(--muted);font-size:12.5px}
+.impcard select.board,.impcard select.sheet{height:30px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 6px}
+.improw{display:grid;grid-template-columns:160px 1fr;gap:10px;align-items:center}
+.improw label{color:var(--muted);font-size:12.5px}
+.improw select{height:30px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 6px;min-width:0}
+.impnote{font-size:12px;color:var(--muted)}
+.impfile{display:block;border:1px dashed var(--line);border-radius:8px;padding:18px;text-align:center;cursor:pointer}
+.impfile:hover{border-color:var(--accent)}
+.impfile b{font-weight:600}
 </style>
 </head>
 <body>
@@ -241,6 +261,14 @@ td a.ext{color:var(--accent);text-decoration:none;margin-left:4px}
   <ol id="popList"></ol>
 </div>
 <div class="menu" id="menu"><button type="button" id="mUpd">Open updates</button><button type="button" class="del" id="mDel">Delete lead</button></div>
+<div class="menu" id="addMenu"><button type="button" id="aOne">Add one lead</button><button type="button" id="aBulk">Upload Excel list</button></div>
+<div class="imp" id="imp" role="dialog" aria-label="Upload leads from Excel">
+  <div class="impcard">
+    <div class="ih"><b id="impTitle">Upload leads from Excel</b><button class="x" id="impX" type="button" aria-label="Close">×</button></div>
+    <div class="ib" id="impBody"></div>
+    <div class="if" id="impFoot"></div>
+  </div>
+</div>
 <div class="gate" id="gate">
   <form id="gForm" class="gcard">
     <h2>Canopi Sales Pipeline</h2>
@@ -988,7 +1016,20 @@ $('kpis').addEventListener('click',ev=>{
   saveFilt(); fillFilters(); render();
 });
 $('kpis').addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){const k=ev.target.closest('[data-act]');if(k){ev.preventDefault();k.click()}}});
-$('addLead').onclick=addLead;
+/* + New lead: choose add-one or upload a list */
+let addMenuOpen=false;
+function openAddMenu(){
+  if(!col){ showLogin(); return; }
+  if(!canWrite){ toast('You have view access only.'); return; }
+  const m=$('addMenu'), r=$('addLead').getBoundingClientRect();
+  m.classList.add('show'); addMenuOpen=true;
+  m.style.left=Math.max(8,Math.min(r.left,innerWidth-200))+'px'; m.style.top=(r.bottom+4)+'px';
+}
+function closeAddMenu(){addMenuOpen=false;$('addMenu').classList.remove('show')}
+$('addLead').onclick=e=>{e.stopPropagation(); addMenuOpen?closeAddMenu():openAddMenu();};
+$('aOne').onclick=()=>{closeAddMenu(); addLead();};
+$('aBulk').onclick=()=>{closeAddMenu(); openImport();};
+document.addEventListener('mousedown',ev=>{ if(addMenuOpen&&!ev.target.closest('#addMenu')&&!ev.target.closest('#addLead')) closeAddMenu(); });
 $('fBtn').onclick=()=>{const p=$('fPanel');const on=!p.classList.contains('show');p.classList.toggle('show',on);$('fBtn').setAttribute('aria-expanded',on)};
 document.addEventListener('mousedown',ev=>{
   if(!ev.target.closest('.fwrap')){$('fPanel').classList.remove('show');$('fBtn').setAttribute('aria-expanded','false');msClose()}
@@ -1196,6 +1237,145 @@ async function exportXlsx(){
   }catch(e){ toast('Could not build the Excel file. Check your connection and try again.'); }
   exporting=false; $('xlBtn').disabled=false;
 }
+
+/* ---------- upload a list of leads from Excel (any writer) ---------- */
+let impWB=null,impHeaders=[],impRows=[],impBoard='sales',impSheetName='';
+const normH=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const FIELD_ALIASES={
+  company:['company','companyname','account','accountname','name','customer','business'],
+  sales:['sales','salesperson','owner','rep','accountmanager'],
+  country:['country'],
+  volume:['volume','vol','containers','teu'],
+  status:['status','stage'],
+  fu:['fu','followup','nextfu','nextfollowup','followupdate'],
+  cls:['class','category','sector','type'],
+  sector:['sector','class','category','type'],
+  china:['chinasourcing','china'],
+  outreach:['outreach','channel','method'],
+  website:['website','url','web','site','domain'],
+  contact:['contact','contactname','contactperson'],
+  email:['email','emailaddress','mail'],
+  phone:['phone','telephone','tel','mobile','number'],
+  o1:['outreach1','o1','datesent','emailsent','firstcontact'],
+  o2:['outreach2','o2','secondcontact'],
+  o3:['outreach3','o3','thirdcontact'],
+  title:['jobtitle','title','role','position'],
+  linkedin:['linkedin','linkedinurl','li'],
+  notes:['notes','note','comments','remarks','comment']
+};
+function importFields(board){ return BOARDS[board].cols.filter(c=>c.t!=='updates'&&c.t!=='auto'); }
+function openImport(){
+  if(!col){ showLogin(); return; }
+  if(!canWrite){ toast('You have view access only.'); return; }
+  impWB=null; impHeaders=[]; impRows=[]; impSheetName=''; impBoard=activeBoard;
+  $('imp').classList.add('show'); renderImportStart();
+}
+function closeImport(){ $('imp').classList.remove('show'); impWB=null; impRows=[]; }
+function renderImportStart(){
+  $('impBody').innerHTML=
+    `<div class="seg"><label for="impBoardSel">Add to</label>
+       <select class="board" id="impBoardSel">${BOARD_KEYS.map(b=>`<option value="${b}"${b===impBoard?' selected':''}>${esc(BOARDS[b].label)}</option>`).join('')}</select></div>
+     <label class="impfile" for="impFileIn">
+       <div><b>Choose an Excel file</b></div>
+       <div class="impnote">A .xlsx with a header row. The account name is saved in capitals. You can match the columns on the next step.</div>
+     </label>
+     <input type="file" id="impFileIn" accept=".xlsx,.xls" hidden>
+     <div class="impnote" id="impMsg"></div>`;
+  $('impFoot').innerHTML=`<button class="btn" id="impCancel" type="button">Cancel</button>`;
+  $('impBoardSel').onchange=e=>{impBoard=e.target.value;};
+  $('impFileIn').onchange=e=>{const f=e.target.files[0]; if(f) loadImportFile(f);};
+  $('impCancel').onclick=closeImport;
+}
+async function loadImportFile(file){
+  try{
+    $('impMsg').textContent='Reading the file…';
+    if(!window.XLSX) await loadScript('https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js');
+    impWB=XLSX.read(await file.arrayBuffer(),{cellDates:true});
+    if(!impWB.SheetNames.length){ $('impMsg').textContent='That file has no sheets.'; return; }
+    pickSheet(impWB.SheetNames[0]);
+  }catch(e){ $('impMsg').textContent='Could not read that file. Make sure it is a .xlsx.'; }
+}
+function pickSheet(name){
+  impSheetName=name;
+  const aoa=XLSX.utils.sheet_to_json(impWB.Sheets[name],{header:1,defval:'',raw:true,blankrows:false});
+  const hi=aoa.findIndex(r=>r.some(c=>String(c).trim()!==''));
+  if(hi<0){ $('impBody').innerHTML='<div class="impnote">That sheet looks empty. Pick another.</div>'+sheetPicker(); wireSheetPicker(); return; }
+  impHeaders=aoa[hi].map((h,i)=>({i,name:String(h).trim()||('Column '+(i+1))}));
+  impRows=aoa.slice(hi+1).filter(r=>r.some(c=>String(c).trim()!==''));
+  renderMapping();
+}
+function sheetPicker(){
+  if(impWB.SheetNames.length<2) return '';
+  return `<div class="seg"><label for="impSheet">Sheet</label><select class="sheet" id="impSheet">${impWB.SheetNames.map(n=>`<option${n===impSheetName?' selected':''}>${esc(n)}</option>`).join('')}</select></div>`;
+}
+function wireSheetPicker(){ const s=$('impSheet'); if(s) s.onchange=e=>pickSheet(e.target.value); }
+function renderMapping(){
+  const fields=importFields(impBoard), used=new Set(), auto={};
+  fields.forEach(f=>{
+    const al=new Set([f.k,normH(f.l),...(FIELD_ALIASES[f.k]||[])].map(normH));
+    const hit=impHeaders.find(h=>!used.has(h.i)&&al.has(normH(h.name)));
+    if(hit){auto[f.k]=hit.i; used.add(hit.i);}
+  });
+  $('impBody').innerHTML=
+    `<div class="seg"><label for="impBoardSel">Add to</label>
+       <select class="board" id="impBoardSel">${BOARD_KEYS.map(b=>`<option value="${b}"${b===impBoard?' selected':''}>${esc(BOARDS[b].label)}</option>`).join('')}</select>
+       <span class="impnote">${impRows.length} row${impRows.length===1?'':'s'} found</span></div>
+     ${sheetPicker()}
+     <div class="impnote">Match each column in your file to a CRM field. The obvious ones are filled in, change any that are wrong and leave the rest on “skip”. The account name is saved in capitals.</div>
+     ${fields.map(f=>`<div class="improw"><label>${esc(f.l)}${f.k==='company'?' (account name) *':''}</label>
+        <select data-f="${f.k}"><option value="">— skip —</option>${impHeaders.map(h=>`<option value="${h.i}"${auto[f.k]===h.i?' selected':''}>${esc(h.name)}</option>`).join('')}</select></div>`).join('')}`;
+  $('impFoot').innerHTML=`<button class="btn" id="impCancel" type="button">Cancel</button><button class="btn primary" id="impGo" type="button">Add ${impRows.length} lead${impRows.length===1?'':'s'}</button>`;
+  $('impBoardSel').onchange=e=>{impBoard=e.target.value; renderMapping();};
+  wireSheetPicker();
+  $('impCancel').onclick=closeImport;
+  $('impGo').onclick=doImport;
+}
+async function doImport(){
+  if(importing) return;
+  const fields=importFields(impBoard), map={};
+  document.querySelectorAll('#impBody select[data-f]').forEach(s=>{ if(s.value!=='') map[s.dataset.f]=Number(s.value); });
+  if(map.company==null){ toast('Choose which column is the account name.'); return; }
+  const str=v=>String(v==null?'':v).replace(/\u00a0/g,' ').trim();
+  const num=v=>{const s=str(v).replace(/[, ]/g,''); if(!s) return null; const n=Number(s); return isFinite(n)?n:null;};
+  const dt=v=>{ if(v instanceof Date){const d=new Date(v.getTime()+12*3600e3);return d.toISOString().slice(0,10);} const s=str(v); let m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if(m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`; m=s.match(/^(\d{4})-(\d{2})-(\d{2})/); return m?m[0]:''; };
+  const get=(row,k)=>map[k]==null?undefined:row[map[k]];
+  const now=Date.now(), docs=[];
+  impRows.forEach((row,i)=>{
+    const company=str(get(row,'company')).toUpperCase();
+    if(!company) return;
+    const d={board:impBoard,company,updates:[],status:null,fu:'',sales:'',date:todayISO(),order:-(now+i),createdBy:myId||null};
+    fields.forEach(f=>{
+      if(f.k==='company'||map[f.k]==null) return;
+      const raw=get(row,f.k); let v;
+      if(f.t==='num') v=num(raw);
+      else if(f.t==='date') v=dt(raw);
+      else if(f.t==='status'){ const n=num(raw); v=n==null?null:Math.max(0,Math.min(5,Math.round(n))); }
+      else { v=str(raw); if(f.upper) v=v.toUpperCase(); }
+      d[f.k]=v;
+    });
+    docs.push({id:newId('b'),data:d});
+  });
+  if(!docs.length){ toast('No rows with an account name to add.'); return; }
+  const go=$('impGo'); if(go) go.disabled=true;
+  const want=impBoard;
+  importing=true; closeImport();
+  try{
+    notice(`<span id="impTxt">Adding 0 of ${docs.length}…</span><div class="bar"><i id="impBar"></i></div>`);
+    for(let i=0;i<docs.length;i+=400){
+      const batch=db.batch();
+      docs.slice(i,i+400).forEach(x=>batch.set(col.doc(x.id),x.data));
+      await retry(()=>batch.commit());
+      const done=Math.min(i+400,docs.length);
+      if($('impTxt')) $('impTxt').textContent=`Adding ${done} of ${docs.length}…`;
+      if($('impBar')) $('impBar').style.width=(done/docs.length*100)+'%';
+    }
+    notice(''); toast(`Added ${docs.length} lead${docs.length===1?'':'s'}.`);
+    if(activeBoard!==want) switchBoard(want);
+  }catch(e){ notice('The upload did not finish: '+esc(e.message||e)+'. Reload and try again.'); }
+  importing=false;
+}
+$('impX').onclick=closeImport;
+$('imp').addEventListener('mousedown',ev=>{ if(ev.target.id==='imp') closeImport(); });
 
 /* ---------- sign in ---------- */
 function showLogin(msg){
